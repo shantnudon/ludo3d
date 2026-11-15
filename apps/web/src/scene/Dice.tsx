@@ -90,6 +90,8 @@ export function Dice() {
   const rollKey = useGame((state) => state.diceKey)
   const value = useGame((state) => state.diceValue)
   const phase = useGame((state) => state.phase)
+  const game = useGame((state) => state.game)
+  const online = useGame((state) => state.online)
   const roll = useGame((state) => state.roll)
   const portrait = useThree((state) => state.size.width < state.size.height)
   const [trayX, trayZ] = portrait ? [4.4, 10.2] : [9.9, 1.0]
@@ -140,7 +142,10 @@ export function Dice() {
     node.position.y = DICE_REST_Y + bounce
   })
 
-  const clickable = phase === 'idle'
+  const clickable =
+    phase === 'idle' &&
+    !(game.players[game.current]?.isBot ?? true) &&
+    (online ? game.current === online.seat : true)
 
   return (
     <group

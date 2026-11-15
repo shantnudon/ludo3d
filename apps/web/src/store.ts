@@ -165,6 +165,32 @@ export const useGame = create<GameStore>((set, get) => {
     }, 1700)
   }
 
+  /**
+   * Local (non-online) bot driver. The server owns bot turns in online rooms,
+   * but solo / pass & play run entirely in the browser, so the client has to
+   * keep rolling for bot seats.
+   */
+  const scheduleBot = () => {
+    if (get().online) return
+    const state = get()
+    if (state.phase !== 'idle' || state.busy || state.game.over) return
+    if (!state.game.players[state.game.current]?.isBot) return
+
+    const delay = 600 + Math.random() * 500
+    setTimeout(() => {
+      const next = get()
+      if (
+        !next.online &&
+        next.phase === 'idle' &&
+        !next.busy &&
+        !next.game.over &&
+        next.game.players[next.game.current]?.isBot
+      ) {
+        void rollNow(true)
+      }
+    }, delay)
+  }
+
   /** Describes how a move should be animated, both locally and online. */
   const buildAnims = (game: GameState, move: Move) => {
     const mover = game.players[move.player]!
@@ -259,10 +285,14 @@ export const useGame = create<GameStore>((set, get) => {
       set({ game: endTurn(after.game), phase: 'idle', busy: false })
     }
 
+    scheduleBot()
   }
 
-  const rollNow = async () => {
+  const rollNow = async (byBot = false) => {
     const state = get()
+    if (state.online) return
+    // A human must not roll for a bot seat (the 3D dice is clickable).
+    if (!byBot && state.game.players[state.game.current]?.isBot) return
     if (state.busy || state.phase !== 'idle' || state.game.over) return
 
     set({ busy: true })
@@ -281,6 +311,7 @@ export const useGame = create<GameStore>((set, get) => {
     if (result.forfeit) {
       notify('Three sixes — turn skipped')
       set({ game: endTurn(get().game), phase: 'idle', busy: false })
+      scheduleBot()
       return
     }
 
@@ -290,6 +321,7 @@ export const useGame = create<GameStore>((set, get) => {
       notify('No legal move')
       await sleep(650)
       set({ game: endTurn(get().game), phase: 'idle', busy: false })
+      scheduleBot()
       return
     }
 
@@ -517,6 +549,7 @@ export const useGame = create<GameStore>((set, get) => {
         toast: null,
       })
       sfx.play('click')
+      scheduleBot()
     },
 
     goMenu: () => {
